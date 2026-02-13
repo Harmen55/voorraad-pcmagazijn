@@ -3,230 +3,284 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Voorraadbeheer | PC Magazijn</title>
+    <title>PC Magazijn All-in-One Dashboard</title>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+
     <style>
         :root {
-            --pc-blue: #003366;
-            --pc-orange: #ff6600;
-            --pc-light: #f4f7f9;
-            --pc-white: #ffffff;
-            --pc-red: #d32f2f;
+            --pc-blue: #003366; --pc-orange: #ff6600; --pc-green: #1a8e44;
+            --pc-light: #f4f7f9; --pc-white: #ffffff; --pc-red: #d32f2f;
         }
-
         body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--pc-light); margin: 0; color: #333; }
         
         /* Login Scherm */
-        #login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--pc-blue); display: flex; justify-content: center; align-items: center; z-index: 1000; }
-        .login-box { background: var(--pc-white); padding: 40px; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); width: 320px; text-align: center; border-top: 5px solid var(--pc-orange); }
-        .login-box h2 { color: var(--pc-blue); margin-bottom: 25px; text-transform: uppercase; letter-spacing: 1px; }
-        
-        /* Dashboard Layout */
-        header { background: var(--pc-blue); color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; border-bottom: 5px solid var(--pc-orange); box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
-        .container { max-width: 1100px; margin: 30px auto; background: var(--pc-white); padding: 30px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
-        
-        /* Zoeksectie & Inputs */
-        .search-section { background: #f9f9f9; padding: 20px; border-radius: 8px; margin-bottom: 30px; border-left: 5px solid var(--pc-blue); }
-        input { padding: 12px; border: 1px solid #ddd; border-radius: 5px; margin-bottom: 10px; font-size: 14px; }
-        #searchInput { width: 100%; box-sizing: border-box; border: 2px solid #eee; }
-        #searchInput:focus { border-color: var(--pc-blue); outline: none; }
+        #login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--pc-blue); display: flex; justify-content: center; align-items: center; z-index: 2000; }
+        .login-box { background: var(--pc-white); padding: 40px; border-radius: 10px; text-align: center; width: 320px; border-top: 5px solid var(--pc-green); }
 
-        button { padding: 12px 24px; background: var(--pc-blue); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; transition: all 0.2s ease; }
-        button:hover { background: var(--pc-orange); transform: translateY(-1px); }
-        .export-btn { background: #28a745; margin-left: 10px; }
-        .export-btn:hover { background: #218838; }
-        
-        /* Tabel & Voorraad Status */
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th { background: #f2f2f2; padding: 15px; text-align: left; color: var(--pc-blue); border-bottom: 2px solid #ddd; }
-        td { padding: 15px; border-bottom: 1px solid #eee; }
-        
-        .tag { background: var(--pc-blue); color: white; padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
-        .low-stock { color: var(--pc-red); font-weight: bold; background: #ffebee; padding: 4px 8px; border-radius: 4px; display: inline-block; }
-        .blink { animation: blinker 1.5s linear infinite; }
-        @keyframes blinker { 50% { opacity: 0.4; } }
+        /* Header & Nav */
+        header { background: var(--pc-white); padding: 10px 30px; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--pc-green); }
+        .logo-area { display: flex; align-items: center; gap: 15px; font-weight: bold; font-size: 1.2em; }
+        nav { background: var(--pc-blue); padding: 0 30px; display: flex; gap: 5px; flex-wrap: wrap; }
+        nav button { background: none; border: none; color: white; padding: 15px 20px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        nav button.active { background: var(--pc-green); }
 
-        /* Admin & Gebruikers */
-        .admin-panel { margin-top: 50px; padding: 20px; background: #fff3e0; border-radius: 8px; border: 1px solid var(--pc-orange); }
+        .container { max-width: 1200px; margin: 20px auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
         .hidden { display: none !important; }
+        
+        /* Verkoop & Stats */
+        .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: var(--pc-blue); color: white; padding: 20px; border-radius: 8px; text-align: center; border-bottom: 4px solid var(--pc-orange); }
+        .stat-card h3 { margin: 10px 0 0; font-size: 2.5em; color: var(--pc-orange); }
+
+        /* Tabel & UI */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background: #f2f2f2; padding: 15px; text-align: left; color: var(--pc-blue); border-bottom: 2px solid var(--pc-green); }
+        td { padding: 15px; border-bottom: 1px solid #eee; }
+        input, select, textarea { padding: 10px; border: 1px solid #ccc; border-radius: 5px; margin-bottom: 10px; width: 100%; box-sizing: border-box; }
+        button.primary { padding: 12px 24px; background: var(--pc-green); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        
+        .badge { padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: bold; color: white; }
+        .bg-blue { background: var(--pc-blue); }
+        .low-stock { color: var(--pc-red); font-weight: bold; background: #ffebee; padding: 5px; border-radius: 4px; }
+
+        /* Tickets & Admin */
+        .ticket-card { border: 1px solid #ddd; border-left: 8px solid var(--pc-orange); background: #fff; padding: 15px; margin-bottom: 15px; }
+        .user-dot { height: 10px; width: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+        .online { background-color: #28a745; }
+        .offline { background-color: #bbb; }
+        .spec-list { background: #f9f9f9; padding: 10px; font-size: 0.85em; margin-top: 5px; border-radius: 4px; display: grid; grid-template-columns: 1fr 1fr; }
     </style>
 </head>
 <body>
 
 <div id="login-overlay">
     <div class="login-box">
-        <h2>PC Magazijn Login</h2>
-        <input type="text" id="userIn" placeholder="Gebruikersnaam" style="width: 100%"><br>
-        <input type="password" id="passIn" placeholder="Wachtwoord" style="width: 100%"><br>
-        <button onclick="checkLogin()" style="width: 100%; margin-top: 10px;">INLOGGEN</button>
-        <p id="loginError" style="color: var(--pc-red); font-size: 13px; margin-top: 10px;"></p>
+        <img src="https://i.postimg.cc/d1n7m0jG/image-d80da6.png" width="80">
+        <h3>PC Magazijn Dashboard</h3>
+        <input type="text" id="userIn" placeholder="Jouw Naam (bv. King Harmen)">
+        <button onclick="doLogin()" class="primary" style="width:100%">INLOGGEN</button>
     </div>
 </div>
 
 <div id="main-app" class="hidden">
     <header>
-        <div><span style="font-size: 1.5em; font-weight: 900;">PC</span> <span style="font-weight: 300;">MAGAZIJN</span></div>
-        <div>
-            <button class="export-btn" onclick="exportToExcel()">EXPORTEER EXCEL</button>
-            <button onclick="logout()" style="background: rgba(255,255,255,0.1); border: 1px solid white; margin-left: 10px;">LOGOUT</button>
-        </div>
+        <div class="logo-area"><img src="https://i.postimg.cc/d1n7m0jG/image-d80da6.png" height="45"> PC MAGAZIJN</div>
+        <div id="user-welcome"></div>
     </header>
 
+    <nav>
+        <button onclick="showPage('voorraad')" id="nav-voorraad" class="active">VOORRAAD BEHEER</button>
+        <button onclick="showPage('lijst')" id="nav-lijst">NETTE LIJST</button>
+        <button onclick="showPage('sales')" id="nav-sales">VERKOOP CIJFERS</button>
+        <button onclick="showPage('tickets')" id="nav-tickets">TICKETS & SPECS</button>
+        <button onclick="showPage('admin')" id="nav-admin">ADMIN MONITOR</button>
+    </nav>
+
     <div class="container">
-        <div class="search-section">
-            <label><strong>Snel zoeken (Naam of Tag):</strong></label><br><br>
-            <input type="text" id="searchInput" onkeyup="renderInventory()" placeholder="Zoek bijvoorbeeld op 'Monitor' of 'GPU'...">
-        </div>
-
-        <h3>Nieuw Product Toevoegen</h3>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;">
-            <input type="text" id="pName" placeholder="Productnaam" style="flex: 2;">
-            <input type="number" id="pStock" placeholder="Aantal" style="flex: 1;">
-            <input type="text" id="pTag" placeholder="Tag (bijv. Hardware)" style="flex: 1;">
-            <button onclick="addProduct()" style="background: var(--pc-orange);">VOEG TOE</button>
-        </div>
-
-        <table>
-            <thead>
-                <tr>
-                    <th>PRODUCTNAAM</th>
-                    <th>VOORRAAD STATUS</th>
-                    <th>CATEGORIE</th>
-                    <th>BEHEER</th>
-                </tr>
-            </thead>
-            <tbody id="inventoryBody"></tbody>
-        </table>
-
-        <div class="admin-panel" id="adminPanel">
-            <h4>Gebruikersbeheer</h4>
-            <div id="userDisplay"></div>
-            <div id="addUserForm" style="margin-top: 15px;">
-                <input type="text" id="newUser" placeholder="Naam nieuwe user">
-                <input type="password" id="newPass" placeholder="Wachtwoord">
-                <button onclick="addUser()">USER TOEVOEGEN</button>
+        
+        <section id="page-voorraad">
+            <h3>Product Toevoegen</h3>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <input type="text" id="pName" placeholder="Naam" style="flex:2">
+                <input type="number" id="pStock" placeholder="Aantal" style="flex:1">
+                <input type="text" id="pTag" placeholder="Tag" style="flex:1">
+                <button onclick="addProduct()" class="primary">VOEG TOE</button>
             </div>
-        </div>
+            <table>
+                <thead><tr><th>PRODUCT</th><th>VOORRAAD</th><th>TAG</th><th>ACTIE</th></tr></thead>
+                <tbody id="inventoryBody"></tbody>
+            </table>
+        </section>
+
+        <section id="page-lijst" class="hidden">
+            <h3>Actuele Voorraad Overzicht</h3>
+            <table>
+                <thead><tr><th>ARTIKEL</th><th>AANTAL</th><th>TAG</th><th>STATUS</th></tr></thead>
+                <tbody id="netteLijstBody"></tbody>
+            </table>
+            <br>
+            <button onclick="exportToExcel()" class="primary" style="background:#28a745">DOWNLOAD EXCEL</button>
+        </section>
+
+        <section id="page-sales" class="hidden">
+            <h3>Verkoopcijfers Deze Week</h3>
+            <div class="stat-grid">
+                <div class="stat-card">Laptops<h3 id="stat-laptops">0</h3></div>
+                <div class="stat-card">Desktops<h3 id="stat-desktops">0</h3></div>
+                <div class="stat-card">Monitoren<h3 id="stat-monitoren">0</h3></div>
+            </div>
+            <div style="background:#f4f4f4; padding:20px; border-radius:8px;">
+                <h4>Verkoop handmatig invullen</h4>
+                <select id="saleType" style="width:200px">
+                    <option value="laptops">Laptop</option>
+                    <option value="desktops">Desktop</option>
+                    <option value="monitoren">Monitor</option>
+                </select>
+                <button onclick="updateSale(1)" class="primary">VERKOCHT (+1)</button>
+                <button onclick="updateSale(-1)" style="background:none; border:none; color:red; cursor:pointer; margin-left:10px;">Correctie (-1)</button>
+            </div>
+        </section>
+
+        <section id="page-tickets" class="hidden">
+            <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 20px;">
+                <div style="background:#eee; padding:20px; border-radius:8px;">
+                    <h4>Nieuw Ticket + PC Specs</h4>
+                    <input type="text" id="tCustomer" placeholder="Klantnaam">
+                    <textarea id="tIssue" placeholder="Probleemomschrijving"></textarea>
+                    <hr>
+                    <strong>PC Onderdelen:</strong>
+                    <input type="text" id="sCpu" placeholder="CPU">
+                    <input type="text" id="sGpu" placeholder="GPU">
+                    <input type="text" id="sRam" placeholder="RAM">
+                    <input type="text" id="sSsd" placeholder="SSD">
+                    <button onclick="addTicket()" class="primary" style="width:100%; background:var(--pc-orange);">TICKET OPSLAAN</button>
+                </div>
+                <div id="ticketContainer"></div>
+            </div>
+        </section>
+
+        <section id="page-admin" class="hidden">
+            <h3>Admin: Wie is er online?</h3>
+            <div id="user-status-list" style="background:white; border:1px solid #ddd; padding:15px;"></div>
+        </section>
+
     </div>
 </div>
 
 <script>
-    // Initialisatie van gegevens
-    let users = JSON.parse(localStorage.getItem('pcUsers')) || [
-        {user: "admin", pass: "admin123", role: "owner"}
-    ];
-    let inventory = JSON.parse(localStorage.getItem('pcStock')) || [];
+    // --- FIREBASE CONFIG ---
+    const firebaseConfig = {
+        apiKey: "HIER_JOUW_API_KEY",
+        databaseURL: "HIER_JOUW_DATABASE_URL",
+        projectId: "HIER_JOUW_ID",
+    };
+    
+    // Initialisatie (Firebase werkt pas na config invullen)
+    let db;
+    try {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.database();
+    } catch(e) { console.log("Firebase niet geconfigureerd"); }
 
-    // Login Functie
-    function checkLogin() {
-        const u = document.getElementById('userIn').value;
-        const p = document.getElementById('passIn').value;
-        const found = users.find(user => user.user === u && user.pass === p);
+    let currentUser = "";
+    let localInventory = JSON.parse(localStorage.getItem('pcStock')) || [];
+    let localTickets = JSON.parse(localStorage.getItem('pcTickets')) || [];
 
-        if(found) {
+    function doLogin() {
+        currentUser = document.getElementById('userIn').value;
+        if(currentUser) {
             document.getElementById('login-overlay').classList.add('hidden');
             document.getElementById('main-app').classList.remove('hidden');
+            document.getElementById('user-welcome').innerText = "Hoi, " + currentUser;
+            
+            if(db) {
+                const userRef = db.ref('status/' + currentUser);
+                userRef.set({status: 'online', time: Date.now()});
+                userRef.onDisconnect().set({status: 'offline', time: Date.now()});
+                listenToCloud();
+            }
             renderInventory();
-            renderUsers();
-        } else {
-            document.getElementById('loginError').innerText = "Gebruikersnaam of wachtwoord onjuist.";
         }
     }
 
-    function logout() { location.reload(); }
+    function showPage(pageId) {
+        document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+        document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+        document.getElementById('page-' + pageId).classList.remove('hidden');
+        document.getElementById('nav-' + pageId).classList.add('active');
+        if(pageId === 'lijst') renderLijst();
+        if(pageId === 'tickets') renderTickets();
+    }
 
-    // Voorraad weergeven met filters en waarschuwingen
+    // Voorraad & Lijst
     function renderInventory() {
         const body = document.getElementById('inventoryBody');
-        const filter = document.getElementById('searchInput').value.toLowerCase();
         body.innerHTML = '';
-
-        inventory.forEach((item, index) => {
-            if(item.name.toLowerCase().includes(filter) || item.tag.toLowerCase().includes(filter)) {
-                
-                // Logica voor lage voorraad (onder 5 stuks)
-                let stockDisplay = `${item.stock} stuks`;
-                let stockClass = "";
-                if(item.stock <= 5) {
-                    stockClass = "low-stock blink";
-                    stockDisplay = `⚠️ LAGE VOORRAAD: ${item.stock}`;
-                }
-
-                body.innerHTML += `
-                    <tr>
-                        <td><strong>${item.name}</strong></td>
-                        <td><span class="${stockClass}">${stockDisplay}</span></td>
-                        <td><span class="tag">${item.tag}</span></td>
-                        <td><button onclick="deleteProduct(${index})" style="background:#cc0000; padding: 5px 12px; font-size: 11px;">VERWIJDER</button></td>
-                    </tr>`;
-            }
+        localInventory.forEach((item, index) => {
+            body.innerHTML += `<tr><td>${item.name}</td><td>${item.stock}</td><td><span class="badge bg-blue">${item.tag}</span></td><td><button onclick="deleteProduct(${index})" style="color:red; cursor:pointer;">X</button></td></tr>`;
         });
-        localStorage.setItem('pcStock', JSON.stringify(inventory));
+        localStorage.setItem('pcStock', JSON.stringify(localInventory));
     }
 
-    // Product toevoegen
+    function renderLijst() {
+        const body = document.getElementById('netteLijstBody');
+        body.innerHTML = '';
+        localInventory.forEach(item => {
+            let status = item.stock > 5 ? '<span style="color:green">Voldoende</span>' : '<span class="low-stock">BIJVULLEN</span>';
+            body.innerHTML += `<tr><td><strong>${item.name}</strong></td><td>${item.stock}</td><td>${item.tag}</td><td>${status}</td></tr>`;
+        });
+    }
+
     function addProduct() {
         const name = document.getElementById('pName').value;
-        const stock = parseInt(document.getElementById('pStock').value);
+        const stock = document.getElementById('pStock').value;
         const tag = document.getElementById('pTag').value;
-
-        if(name && !isNaN(stock) && tag) {
-            inventory.push({ name, stock, tag });
-            renderInventory();
-            document.getElementById('pName').value = '';
-            document.getElementById('pStock').value = '';
-            document.getElementById('pTag').value = '';
-        } else {
-            alert("Vul alle velden correct in.");
-        }
+        if(name && stock) { localInventory.push({name, stock, tag}); renderInventory(); }
     }
 
-    // Product verwijderen
-    function deleteProduct(index) {
-        if(confirm("Wil je dit product uit de voorraad halen?")) {
-            inventory.splice(index, 1);
-            renderInventory();
-        }
+    function deleteProduct(i) { localInventory.splice(i, 1); renderInventory(); }
+
+    // Sales & Cloud
+    function updateSale(val) {
+        const type = document.getElementById('saleType').value;
+        if(db) { db.ref('sales/' + type).transaction(c => (c || 0) + val); }
+        else { alert("Firebase niet gekoppeld!"); }
     }
 
-    // Excel Export
-    function exportToExcel() {
-        let csvContent = "data:text/csv;charset=utf-8,Product;Voorraad;Categorie\n";
-        inventory.forEach(item => {
-            csvContent += `${item.name};${item.stock};${item.tag}\n`;
+    function listenToCloud() {
+        db.ref('sales').on('value', snap => {
+            const d = snap.val() || {laptops:0, desktops:0, monitoren:0};
+            document.getElementById('stat-laptops').innerText = d.laptops || 0;
+            document.getElementById('stat-desktops').innerText = d.desktops || 0;
+            document.getElementById('stat-monitoren').innerText = d.monitoren || 0;
         });
-        const encodedUri = encodeURI(csvContent);
+
+        db.ref('status').on('value', snap => {
+            const list = document.getElementById('user-status-list');
+            list.innerHTML = "";
+            const users = snap.val();
+            for(let name in users) {
+                const online = users[name].status === 'online';
+                list.innerHTML += `<div><span class="user-dot ${online ? 'online' : 'offline'}"></span> ${name}</div>`;
+            }
+        });
+    }
+
+    // Tickets
+    function addTicket() {
+        const customer = document.getElementById('tCustomer').value;
+        const specs = { cpu: document.getElementById('sCpu').value, gpu: document.getElementById('sGpu').value, ram: document.getElementById('sRam').value, ssd: document.getElementById('sSsd').value };
+        if(customer) {
+            localTickets.push({customer, issue: document.getElementById('tIssue').value, specs, date: new Date().toLocaleDateString()});
+            localStorage.setItem('pcTickets', JSON.stringify(localTickets));
+            renderTickets();
+        }
+    }
+
+    function renderTickets() {
+        const container = document.getElementById('ticketContainer');
+        container.innerHTML = '';
+        localTickets.slice().reverse().forEach((t, i) => {
+            container.innerHTML += `<div class="ticket-card">
+                <strong>${t.customer}</strong> <small>${t.date}</small>
+                <p>${t.issue}</p>
+                <div class="spec-list">
+                    <span><b>CPU:</b> ${t.specs.cpu}</span><span><b>GPU:</b> ${t.specs.gpu}</span>
+                    <span><b>RAM:</b> ${t.specs.ram}</span><span><b>SSD:</b> ${t.specs.ssd}</span>
+                </div>
+            </div>`;
+        });
+    }
+
+    function exportToExcel() {
+        let csv = "Artikel;Aantal;Tag\n";
+        localInventory.forEach(i => csv += `${i.name};${i.stock};${i.tag}\n`);
         const link = document.createElement("a");
-        link.setAttribute("href", encodedUri);
-        link.setAttribute("download", "Voorraad_PC_Magazijn.csv");
-        document.body.appendChild(link);
+        link.href = encodeURI("data:text/csv;charset=utf-8," + csv);
+        link.download = "PC_Magazijn_Voorraad.csv";
         link.click();
     }
-
-    // Gebruikersbeheer weergeven
-    function renderUsers() {
-        const container = document.getElementById('userDisplay');
-        container.innerHTML = `Actieve accounts: <strong>${users.length} / 4</strong><br><br>`;
-        users.forEach(u => {
-            container.innerHTML += `<span style="background:#ddd; padding:5px 10px; margin-right:5px; border-radius:3px; font-size:12px;">👤 ${u.user}</span>`;
-        });
-        document.getElementById('addUserForm').style.display = users.length >= 4 ? 'none' : 'block';
-    }
-
-    // Gebruiker toevoegen
-    function addUser() {
-        const u = document.getElementById('newUser').value;
-        const p = document.getElementById('newPass').value;
-        if(u && p && users.length < 4) {
-            users.push({user: u, pass: p, role: "user"});
-            localStorage.setItem('pcUsers', JSON.stringify(users));
-            renderUsers();
-            document.getElementById('newUser').value = '';
-            document.getElementById('newPass').value = '';
-        } else if(users.length >= 4) {
-            alert("Maximum van 4 gebruikers bereikt.");
-        }
-    }
 </script>
-
 </body>
 </html>
