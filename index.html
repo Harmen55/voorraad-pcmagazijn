@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voorraadbeheer | PC Magazijn</title>
+    <style>
+        :root {
+            --pc-blue: #003366;
+            --pc-orange: #ff6600;
+            --pc-light: #f4f7f9;
+            --pc-white: #ffffff;
+            --pc-red: #d32f2f;
+        }
+
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--pc-light); margin: 0; color: #333; }
+        
+        /* Login Scherm */
+        #login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--pc-blue); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        .login-box { background: var(--pc-white); padding: 40px; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); width: 320px; text-align: center; border-top: 5px solid var(--pc-orange); }
+        .login-box h2 { color: var(--pc-blue); margin-bottom: 25px; text-transform: uppercase; letter-spacing: 1px; }
+        
+        /* Dashboard Layout */
+        header { background: var(--pc-blue); color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; border-bottom: 5px solid var(--pc-orange); box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .container { max-width: 1100px; margin: 30px auto; background: var(--pc-white); padding: 30px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        
+        /* Zoeksectie & Inputs */
+        .search-section { background: #f9f9f9; padding: 20px; border-radius: 8px; margin-bottom: 30px; border-left: 5px solid var(--pc-blue); }
+        input { padding: 12px; border: 1px solid #ddd; border-radius: 5px; margin-bottom: 10px; font-size: 14px; }
+        #searchInput { width: 100%; box-sizing: border-box; border: 2px solid #eee; }
+        #searchInput:focus { border-color: var(--pc-blue); outline: none; }
+
+        button { padding: 12px 24px; background: var(--pc-blue); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; transition: all 0.2s ease; }
+        button:hover { background: var(--pc-orange); transform: translateY(-1px); }
+        .export-btn { background: #28a745; margin-left: 10px; }
+        .export-btn:hover { background: #218838; }
+        
+        /* Tabel & Voorraad Status */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background: #f2f2f2; padding: 15px; text-align: left; color: var(--pc-blue); border-bottom: 2px solid #ddd; }
+        td { padding: 15px; border-bottom: 1px solid #eee; }
+        
+        .tag { background: var(--pc-blue); color: white; padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+        .low-stock { color: var(--pc-red); font-weight: bold; background: #ffebee; padding: 4px 8px; border-radius: 4px; display: inline-block; }
+        .blink { animation: blinker 1.5s linear infinite; }
+        @keyframes blinker { 50% { opacity: 0.4; } }
+
+        /* Admin & Gebruikers */
+        .admin-panel { margin-top: 50px; padding: 20px; background: #fff3e0; border-radius: 8px; border: 1px solid var(--pc-orange); }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="login-overlay">
+    <div class="login-box">
+        <h2>PC Magazijn Login</h2>
+        <input type="text" id="userIn" placeholder="Gebruikersnaam" style="width: 100%"><br>
+        <input type="password" id="passIn" placeholder="Wachtwoord" style="width: 100%"><br>
+        <button onclick="checkLogin()" style="width: 100%; margin-top: 10px;">INLOGGEN</button>
+        <p id="loginError" style="color: var(--pc-red); font-size: 13px; margin-top: 10px;"></p>
+    </div>
+</div>
+
+<div id="main-app" class="hidden">
+    <header>
+        <div><span style="font-size: 1.5em; font-weight: 900;">PC</span> <span style="font-weight: 300;">MAGAZIJN</span></div>
+        <div>
+            <button class="export-btn" onclick="exportToExcel()">EXPORTEER EXCEL</button>
+            <button onclick="logout()" style="background: rgba(255,255,255,0.1); border: 1px solid white; margin-left: 10px;">LOGOUT</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="search-section">
+            <label><strong>Snel zoeken (Naam of Tag):</strong></label><br><br>
+            <input type="text" id="searchInput" onkeyup="renderInventory()" placeholder="Zoek bijvoorbeeld op 'Monitor' of 'GPU'...">
+        </div>
+
+        <h3>Nieuw Product Toevoegen</h3>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;">
+            <input type="text" id="pName" placeholder="Productnaam" style="flex: 2;">
+            <input type="number" id="pStock" placeholder="Aantal" style="flex: 1;">
+            <input type="text" id="pTag" placeholder="Tag (bijv. Hardware)" style="flex: 1;">
+            <button onclick="addProduct()" style="background: var(--pc-orange);">VOEG TOE</button>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>PRODUCTNAAM</th>
+                    <th>VOORRAAD STATUS</th>
+                    <th>CATEGORIE</th>
+                    <th>BEHEER</th>
+                </tr>
+            </thead>
+            <tbody id="inventoryBody"></tbody>
+        </table>
+
+        <div class="admin-panel" id="adminPanel">
+            <h4>Gebruikersbeheer</h4>
+            <div id="userDisplay"></div>
+            <div id="addUserForm" style="margin-top: 15px;">
+                <input type="text" id="newUser" placeholder="Naam nieuwe user">
+                <input type="password" id="newPass" placeholder="Wachtwoord">
+                <button onclick="addUser()">USER TOEVOEGEN</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Initialisatie van gegevens
+    let users = JSON.parse(localStorage.getItem('pcUsers')) || [
+        {user: "admin", pass: "admin123", role: "owner"}
+    ];
+    let inventory = JSON.parse(localStorage.getItem('pcStock')) || [];
+
+    // Login Functie
+    function checkLogin() {
+        const u = document.getElementById('userIn').value;
+        const p = document.getElementById('passIn').value;
+        const found = users.find(user => user.user === u && user.pass === p);
+
+        if(found) {
+            document.getElementById('login-overlay').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            renderInventory();
+            renderUsers();
+        } else {
+            document.getElementById('loginError').innerText = "Gebruikersnaam of wachtwoord onjuist.";
+        }
+    }
+
+    function logout() { location.reload(); }
+
+    // Voorraad weergeven met filters en waarschuwingen
+    function renderInventory() {
+        const body = document.getElementById('inventoryBody');
+        const filter = document.getElementById('searchInput').value.toLowerCase();
+        body.innerHTML = '';
+
+        inventory.forEach((item, index) => {
+            if(item.name.toLowerCase().includes(filter) || item.tag.toLowerCase().includes(filter)) {
+                
+                // Logica voor lage voorraad (onder 5 stuks)
+                let stockDisplay = `${item.stock} stuks`;
+                let stockClass = "";
+                if(item.stock <= 5) {
+                    stockClass = "low-stock blink";
+                    stockDisplay = `⚠️ LAGE VOORRAAD: ${item.stock}`;
+                }
+
+                body.innerHTML += `
+                    <tr>
+                        <td><strong>${item.name}</strong></td>
+                        <td><span class="${stockClass}">${stockDisplay}</span></td>
+                        <td><span class="tag">${item.tag}</span></td>
+                        <td><button onclick="deleteProduct(${index})" style="background:#cc0000; padding: 5px 12px; font-size: 11px;">VERWIJDER</button></td>
+                    </tr>`;
+            }
+        });
+        localStorage.setItem('pcStock', JSON.stringify(inventory));
+    }
+
+    // Product toevoegen
+    function addProduct() {
+        const name = document.getElementById('pName').value;
+        const stock = parseInt(document.getElementById('pStock').value);
+        const tag = document.getElementById('pTag').value;
+
+        if(name && !isNaN(stock) && tag) {
+            inventory.push({ name, stock, tag });
+            renderInventory();
+            document.getElementById('pName').value = '';
+            document.getElementById('pStock').value = '';
+            document.getElementById('pTag').value = '';
+        } else {
+            alert("Vul alle velden correct in.");
+        }
+    }
+
+    // Product verwijderen
+    function deleteProduct(index) {
+        if(confirm("Wil je dit product uit de voorraad halen?")) {
+            inventory.splice(index, 1);
+            renderInventory();
+        }
+    }
+
+    // Excel Export
+    function exportToExcel() {
+        let csvContent = "data:text/csv;charset=utf-8,Product;Voorraad;Categorie\n";
+        inventory.forEach(item => {
+            csvContent += `${item.name};${item.stock};${item.tag}\n`;
+        });
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", "Voorraad_PC_Magazijn.csv");
+        document.body.appendChild(link);
+        link.click();
+    }
+
+    // Gebruikersbeheer weergeven
+    function renderUsers() {
+        const container = document.getElementById('userDisplay');
+        container.innerHTML = `Actieve accounts: <strong>${users.length} / 4</strong><br><br>`;
+        users.forEach(u => {
+            container.innerHTML += `<span style="background:#ddd; padding:5px 10px; margin-right:5px; border-radius:3px; font-size:12px;">👤 ${u.user}</span>`;
+        });
+        document.getElementById('addUserForm').style.display = users.length >= 4 ? 'none' : 'block';
+    }
+
+    // Gebruiker toevoegen
+    function addUser() {
+        const u = document.getElementById('newUser').value;
+        const p = document.getElementById('newPass').value;
+        if(u && p && users.length < 4) {
+            users.push({user: u, pass: p, role: "user"});
+            localStorage.setItem('pcUsers', JSON.stringify(users));
+            renderUsers();
+            document.getElementById('newUser').value = '';
+            document.getElementById('newPass').value = '';
+        } else if(users.length >= 4) {
+            alert("Maximum van 4 gebruikers bereikt.");
+        }
+    }
+</script>
+
+</body>
+</html>
